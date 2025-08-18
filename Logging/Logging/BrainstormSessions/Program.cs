@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 using Serilog.Events;
+using Serilog.Formatting.Compact;
 using BrainstormSessions.Logging;
 
 namespace BrainstormSessions
@@ -42,6 +43,13 @@ namespace BrainstormSessions
                     restrictedToMinimumLevel: LogEventLevel.Information,
                     retainedFileCountLimit: 30,
                     outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
+                // Add pickup directory for offline email processing with JSON formatting
+                .WriteTo.File(
+                    path: "logs/pickup/email-.json",
+                    restrictedToMinimumLevel: LogEventLevel.Error,
+                    rollingInterval: RollingInterval.Day,
+                    retainedFileCountLimit: 30,
+                    formatter: new CompactJsonFormatter())
                 .WriteTo.SmtpPickupDirectory(
                     pickupDirectory: "smtp-pickup",
                     fromEmail: "brainstorm-app@example.com",

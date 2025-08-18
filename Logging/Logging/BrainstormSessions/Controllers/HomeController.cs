@@ -51,38 +51,71 @@ namespace BrainstormSessions.Controllers
         public class NewSessionModel
         {
             [Required]
-            public string SessionName { get; set; }
+            public string SessionName { get; set; } = string.Empty;
         }
 
         [HttpPost]
         public async Task<IActionResult> Index(NewSessionModel model)
         {
+            using var activity = _logger.BeginScope("Operation {Operation}", "CreateSession");
             _logger.LogDebug("Attempting to create new session with name: {SessionName}", model?.SessionName);
             
             if (!ModelState.IsValid)
             {
                 _logger.LogWarning("Model validation failed for new session creation. Errors: {Errors}", 
                     string.Join(", ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)));
-                return BadRequest(ModelState);
+                
+                // Return to the index view with the current sessions and the error
+                try
+                {
+                    var sessionList = await _sessionRepository.ListAsync();
+                    var sessionModels = sessionList.Select(session => new StormSessionViewModel()
+                    {
+                        Id = session.Id,
+                        DateCreated = session.DateCreated,
+                        Name = session.Name,
+                        IdeaCount = session.Ideas.Count
+                    });
+                    
+                    TempData["ErrorMessage"] = "Please provide a valid session name.";
+                    return View(sessionModels);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Error occurred while retrieving sessions for error view");
+                    return BadRequest(ModelState);
+                }
             }
             else
             {
+                if (model == null)
+                {
+                    _logger.LogWarning("Null model provided for session creation");
+                    return BadRequest("Model cannot be null");
+                }
+
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
                     var newSession = new BrainstormSession()
                     {
                         DateCreated = DateTimeOffset.Now,
-                        Name = model.SessionName
+                        Name = model.SessionName ?? "Unnamed Session"
                     };
                     
                     await _sessionRepository.AddAsync(newSession);
-                    _logger.LogInformation("Successfully created new brainstorm session: {SessionName} with ID: {SessionId}", 
-                        model.SessionName, newSession.Id);
+                    _logger.LogInformation("Successfully created new brainstorm session: {SessionName} with ID: {SessionId} in {ElapsedMs}ms", 
+                        model.SessionName, newSession.Id, stopwatch.ElapsedMilliseconds);
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to create new brainstorm session: {SessionName}", model.SessionName);
-                    throw;
+                    _logger.LogError(ex, "Failed to create new brainstorm session with data: {@BrainstormSession}", model);
+                    TempData["ErrorMessage"] = "Failed to create brainstorm session. Please try again.";
+                    return RedirectToAction(nameof(Index));
+                }
+                finally
+                {
+                    stopwatch.Stop();
                 }
             }
 

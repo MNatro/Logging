@@ -19,6 +19,7 @@ namespace BrainstormSessions.Controllers
 
         public async Task<IActionResult> Index(int? id)
         {
+            using var activity = _logger.BeginScope("Operation {Operation}", "GetSessionDetails");
             _logger.LogDebug("Attempting to retrieve session with ID: {SessionId}", id);
             
             if (!id.HasValue)
@@ -28,6 +29,7 @@ namespace BrainstormSessions.Controllers
                     controllerName: "Home");
             }
 
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 var session = await _sessionRepository.GetByIdAsync(id.Value);
@@ -37,8 +39,8 @@ namespace BrainstormSessions.Controllers
                     return Content("Session not found.");
                 }
 
-                _logger.LogInformation("Successfully retrieved session: {SessionName} (ID: {SessionId})", 
-                    session.Name, session.Id);
+                _logger.LogInformation("Successfully retrieved session: {SessionName} (ID: {SessionId}) in {ElapsedMs}ms", 
+                    session.Name, session.Id, stopwatch.ElapsedMilliseconds);
 
                 var viewModel = new StormSessionViewModel()
                 {
@@ -53,6 +55,10 @@ namespace BrainstormSessions.Controllers
             {
                 _logger.LogError(ex, "Error occurred while retrieving session with ID: {SessionId}", id.Value);
                 throw;
+            }
+            finally
+            {
+                stopwatch.Stop();
             }
         }
     }

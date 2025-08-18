@@ -152,7 +152,7 @@ namespace BrainstormSessions.Api
             
             if (!ModelState.IsValid)
             {
-                _logger.LogWarning("Model validation failed for idea creation (ActionResult). SessionId: {SessionId}, Errors: {Errors}",
+                _logger.LogError("Model validation failed for idea creation (ActionResult). SessionId: {SessionId}, Errors: {Errors}",
                     model?.SessionId, string.Join(", ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)));
                 return BadRequest(ModelState);
             }
